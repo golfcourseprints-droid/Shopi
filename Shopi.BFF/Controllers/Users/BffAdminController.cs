@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using Shopi.BFF.DTOs;
 using Shopi.BFF.DTOs.Admin;
 using Shopi.BFF.DTOs.User;
+using Shopi.BFF.Middleware;
 using Shopi.Core.Interfaces;
 using Shopi.Core.Services;
 using Shopi.Core.Utils;
@@ -35,22 +36,25 @@ public class BffAdminController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Get admin data. Reads JWT from httpOnly cookie first, then falls back
+    /// to Authorization: Bearer header for programmatic/API clients.
+    /// </summary>
     [HttpGet("get-data")]
     public async Task<IActionResult> Get()
     {
-        var authorizationHeader = Request.Headers["Authorization"].ToString();
-
-        if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+        var jwt = CookieAuthHelper.GetJwt(Request);
+        if (string.IsNullOrEmpty(jwt))
         {
             return Unauthorized(new { message = "Token não fornecido ou formato inválido." });
         }
 
         var headers = new Dictionary<string, string>
         {
-            { "Authorization", authorizationHeader }
+            { "Authorization", $"Bearer {jwt}" }
         };
         var adminResponse = await _httpClient.Get<object>(MicroServicesUrls.AdminApiUrl, "get-admin", headers: headers);
-        
+
         if (!adminResponse.IsSuccessStatusCode)
         {
             var errorContent = await adminResponse.Content.ReadAsStringAsync();

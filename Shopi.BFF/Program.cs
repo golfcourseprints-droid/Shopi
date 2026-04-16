@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using Shopi.BFF.Middleware;
 using Shopi.Core.Exceptions;
 using Shopi.Core.Interfaces;
 using Shopi.Core.Services;
@@ -12,11 +13,17 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IBffHttpClient, BffHttpClient>();
 builder.Services.AddHttpClient<BffHttpClient>();
+
+// CORS: explicit origin allowlist with credentials (required for cookie auth).
+// Additional origins can be configured via CorsOrigins__0, CorsOrigins__1, etc.
+var allowedOrigins = builder.Configuration.GetSection("CorsOrigins").Get<string[]>()
+                     ?? new[] { "http://localhost:4200" };
+
 builder.Services.AddCors(opt =>
 {
     opt.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins(allowedOrigins)
             .AllowAnyMethod()
             .AllowAnyHeader()
             .AllowCredentials();
@@ -54,6 +61,14 @@ app.UseSwaggerUI();
 app.UseHttpsRedirection();
 
 app.UseCors("AllowFrontend");
+
+// CSRF protection: validate double-submit cookie on state-changing requests.
+// Auth endpoints (/api/v1/auth/*) are exempt since they issue the cookie.
+// Swagger endpoints are exempt for development convenience.
+app.UseWhen(
+    context => !context.Request.Path.StartsWithSegments("/api/v1/auth") &&
+               !context.Request.Path.StartsWithSegments("/swagger"),
+    branch => branch.UseMiddleware<CsrfMiddleware>());
 
 app.UseAuthentication();
 app.UseAuthorization();

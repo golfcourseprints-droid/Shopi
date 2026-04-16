@@ -12,6 +12,7 @@ using Shopi.Identity.API.Services;
 using Shopi.Identity.Application.Interfaces;
 using Shopi.Identity.Infrastructure.Data;
 using Shopi.Identity.Infrastructure.Services;
+using StackExchange.Redis;
 
 namespace Shopi.Identity.API.UnitTests.Services;
 
@@ -51,6 +52,8 @@ public class IdentityJwtServiceTests
 
         _mapper = new Mock<IMapper>().Object;
 
+        _cachingContext = new Mock<CachingContext>(Mock.Of<IConnectionMultiplexer>());
+
         _identityJwtService = new IdentityJwtService(
             _userManagerMock.Object, jwtSettings, _signInManagerMock.Object, _roleManagerMock.Object, _mapper,
             _emailService.Object, _cachingContext.Object);
@@ -82,6 +85,12 @@ public class IdentityJwtServiceTests
 
         _userManagerMock.Setup(x =>
             x.CreateAsync(It.IsAny<IdentityUser>(), registerUser.Password)).ReturnsAsync(IdentityResult.Success);
+
+        _userManagerMock.Setup(x =>
+            x.GenerateEmailConfirmationTokenAsync(It.IsAny<IdentityUser>())).ReturnsAsync("mock-confirmation-token");
+
+        _emailService.Setup(x =>
+            x.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>())).Returns(Task.CompletedTask);
 
         _userManagerMock.Setup(x =>
             x.AddToRoleAsync(It.IsAny<IdentityUser>(), registerUser.Role)).ReturnsAsync(IdentityResult.Success);
@@ -145,6 +154,12 @@ public class IdentityJwtServiceTests
         _userManagerMock.Setup(x => x.CreateAsync(It.IsAny<IdentityUser>(), registerUser.Password))
             .ReturnsAsync(IdentityResult.Failed(identityErrors.ToArray()));
 
+        _userManagerMock.Setup(x =>
+            x.GenerateEmailConfirmationTokenAsync(It.IsAny<IdentityUser>())).ReturnsAsync("mock-confirmation-token");
+
+        _emailService.Setup(x =>
+            x.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>())).Returns(Task.CompletedTask);
+
         var exception = await Assert.ThrowsAsync<CustomApiException>(() => _identityJwtService.Register(registerUser));
         var errors = (List<string>)exception.Errors;
         Assert.Equal("Erro ao realizar o cadastro", exception.Message);
@@ -176,7 +191,7 @@ public class IdentityJwtServiceTests
         var errors = (List<string>)exception.Errors;
 
         Assert.Equal("Erro ao realizar login", exception.Message);
-        Assert.Equal(401, exception.StatusCode);
+        Assert.Equal(400, exception.StatusCode);
         Assert.Contains("Usuário ou senha inválidos", errors[0]);
     }
 
@@ -186,6 +201,7 @@ public class IdentityJwtServiceTests
         LoginUser loginUser = new LoginUser { Email = "test@test.com", Password = "1234" };
 
         _userManagerMock.Setup(x => x.FindByEmailAsync(loginUser.Email)).ReturnsAsync(new IdentityUser());
+        _userManagerMock.Setup(x => x.IsEmailConfirmedAsync(It.IsAny<IdentityUser>())).ReturnsAsync(true);
 
         _signInManagerMock.Setup(x => x.PasswordSignInAsync(loginUser.Email, loginUser.Password, false, true))
             .ReturnsAsync(SignInResult.Failed);
@@ -207,6 +223,7 @@ public class IdentityJwtServiceTests
 
         _userManagerMock.Setup(x => x.FindByEmailAsync(loginUser.Email))
             .ReturnsAsync(identityUser);
+        _userManagerMock.Setup(x => x.IsEmailConfirmedAsync(identityUser)).ReturnsAsync(true);
         _userManagerMock.Setup(x => x.GetRolesAsync(identityUser)).ReturnsAsync(new List<string> { "Customer" });
         _signInManagerMock.Setup(x => x.PasswordSignInAsync(loginUser.Email, loginUser.Password, false, true))
             .ReturnsAsync(SignInResult.Success);

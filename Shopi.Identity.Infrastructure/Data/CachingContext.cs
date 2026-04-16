@@ -11,13 +11,13 @@ public class CachingContext
         _connectionMultiplexer = connectionMultiplexer;
     }
 
-    public async Task<string> GetValue(string key)
+    public virtual async Task<string> GetValue(string key)
     {
         var redisDb = _connectionMultiplexer.GetDatabase();
         return await redisDb.StringGetAsync(key);
     }
 
-    public async Task SetValue(string key, string value, TimeSpan ttl)
+    public virtual async Task SetValue(string key, string value, TimeSpan ttl)
     {
         var redisDb = _connectionMultiplexer.GetDatabase();
         await redisDb.StringSetAsync(key, value, ttl);
