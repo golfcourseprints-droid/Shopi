@@ -271,9 +271,10 @@ public class IdentityJwtService : IIdentityJwtService
         claims.Add(new Claim(JwtRegisteredClaimNames.Sub, user.Id));
         claims.Add(new Claim(JwtRegisteredClaimNames.Email, user.Email));
         claims.Add(new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
-        claims.Add(new Claim(JwtRegisteredClaimNames.Nbf, DateTime.UtcNow.AddDays(7).ToString()));
-        claims.Add(new Claim(JwtRegisteredClaimNames.Iat, DateTime.UtcNow.AddDays(7).ToString(),
-            ClaimValueTypes.Integer64));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Nbf,
+            new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Iat,
+            new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
 
         foreach (var userRole in userRoles)
         {
@@ -308,9 +309,10 @@ public class IdentityJwtService : IIdentityJwtService
 
         claims.Add(new Claim(JwtRegisteredClaimNames.Email, email));
         claims.Add(new Claim("Code", code));
-        claims.Add(new Claim(JwtRegisteredClaimNames.Nbf, DateTime.UtcNow.AddDays(7).ToString()));
-        claims.Add(new Claim(JwtRegisteredClaimNames.Iat, DateTime.UtcNow.AddDays(7).ToString(),
-            ClaimValueTypes.Integer64));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Nbf,
+            new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
+        claims.Add(new Claim(JwtRegisteredClaimNames.Iat,
+            new DateTimeOffset(DateTime.UtcNow).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64));
 
         var identityClaims = new ClaimsIdentity(claims);
 

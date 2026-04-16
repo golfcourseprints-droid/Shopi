@@ -14,8 +14,12 @@ public class CloudinaryService : ICloudinaryService
     public CloudinaryService(IConfiguration configuration)
     {
         var url = configuration["Cloudinary:Url"];
+        if (string.IsNullOrWhiteSpace(url))
+            throw new InvalidOperationException(
+                "Cloudinary:Url is not configured. Set it via environment variable Cloudinary__Url.");
+
         _cloudinary = new Cloudinary(url);
-        _cloudinary.Api.Secure = false;
+        _cloudinary.Api.Secure = true;
     }
 
     public async Task<ImageUploadResult> UploadImage(UploadImageDto dto)

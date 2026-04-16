@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Shopi.Core.Exceptions;
 using Shopi.Core.Interfaces;
+using Shopi.Core.Security;
 using Shopi.Core.Services;
 using Shopi.Images.API.Configs;
 using Shopi.Images.Infrastructure.Data;
@@ -10,10 +11,15 @@ using Shopi.Images.API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
+if (!builder.Environment.IsDevelopment())
+{
+    EnvironmentValidator.ValidateRequired(builder.Configuration,
+        "ConnectionStrings:MongoDbConnection",
+        "JwtSettings:Secret",
+        "Cloudinary:Url");
+}
 
 builder.Services.AddControllers();
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -37,19 +43,19 @@ builder.Services.AddRepositories();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowSpecificOrigins",
-        builder =>
+        corsBuilder =>
         {
-            builder.WithOrigins(["http://shopi.bff:8080", "http://shopi.auth.api:8082"])
+            corsBuilder.WithOrigins("http://shopi.bff:8080", "http://shopi.auth.api:8082")
                 .AllowAnyHeader()
-                .AllowAnyMethod();
+                .WithMethods("GET", "POST", "PATCH", "DELETE");
         });
 });
 
 var app = builder.Build();
 
-app.UseExceptionHandler(builder =>
+app.UseExceptionHandler(exBuilder =>
 {
-    builder.Run(async context =>
+    exBuilder.Run(async context =>
     {
         var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
 
@@ -70,14 +76,29 @@ app.UseExceptionHandler(builder =>
 });
 
 app.UseMiddleware<UnauthorizedMiddleware>();
-app.UseSwagger();
-app.UseSwaggerUI();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseHttpsRedirection();
+
+// Security headers
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.Append("X-Content-Type-Options", "nosniff");
+    context.Response.Headers.Append("X-Frame-Options", "DENY");
+    context.Response.Headers.Append("X-XSS-Protection", "0");
+    context.Response.Headers.Append("Referrer-Policy", "strict-origin-when-cross-origin");
+    await next();
+});
 
 app.UseCors("AllowSpecificOrigins");
 
 app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

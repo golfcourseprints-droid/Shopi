@@ -1,4 +1,4 @@
-﻿namespace Shopi.Core.Utils;
+namespace Shopi.Core.Utils;
 
 public static class MicroServicesUrls
 {
@@ -17,10 +17,30 @@ public static class MicroServicesUrls
             .AddEnvironmentVariables()
             .Build();
 
-        AuthApiUrl = new Uri(configuration["Microservices:AuthApi"] ?? "http://localhost:5143/auth/");
-        CustomerApiUrl = new Uri(configuration["Microservices:CustomerApi"] ?? "http://localhost:5118/customer/");
-        AdminApiUrl = new Uri(configuration["Microservices:AdminApi"] ?? "http://localhost:5129/admin/");
-        ProductApiUrl = new Uri(configuration["Microservices:ProductApi"] ?? "http://localhost:5186/product/");
-        CategoryApiUrl = new Uri(configuration["Microservices:CategoryApi"] ?? "http://localhost:5186/category/");
+        var isProduction = environment == "Production";
+
+        AuthApiUrl = ResolveUrl(configuration, "Microservices:AuthApi",
+            isProduction ? null : "http://localhost:5143/auth/");
+        CustomerApiUrl = ResolveUrl(configuration, "Microservices:CustomerApi",
+            isProduction ? null : "http://localhost:5118/customer/");
+        AdminApiUrl = ResolveUrl(configuration, "Microservices:AdminApi",
+            isProduction ? null : "http://localhost:5129/admin/");
+        ProductApiUrl = ResolveUrl(configuration, "Microservices:ProductApi",
+            isProduction ? null : "http://localhost:5186/product/");
+        CategoryApiUrl = ResolveUrl(configuration, "Microservices:CategoryApi",
+            isProduction ? null : "http://localhost:5186/category/");
+    }
+
+    private static Uri ResolveUrl(IConfiguration configuration, string key, string? devFallback)
+    {
+        var value = configuration[key];
+        if (!string.IsNullOrWhiteSpace(value))
+            return new Uri(value);
+
+        if (devFallback != null)
+            return new Uri(devFallback);
+
+        throw new InvalidOperationException(
+            $"Required configuration '{key}' is missing. Set it in core.appsettings.Production.json or via environment variables.");
     }
 }
